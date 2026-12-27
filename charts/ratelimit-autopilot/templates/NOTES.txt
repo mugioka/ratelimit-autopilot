@@ -1,0 +1,10 @@
+Point envoyproxy/ratelimit at this release:
+
+  CONFIG_TYPE=GRPC_XDS_SOTW
+  CONFIG_GRPC_XDS_SERVER_URL={{ include "ratelimit-autopilot.fullname" . }}-xds.{{ .Release.Namespace }}.svc:{{ .Values.xds.port }}
+  CONFIG_GRPC_XDS_NODE_ID={{ .Values.xds.nodeID }}
+
+Helm installs the CRD only on the first install and never upgrades it.
+After upgrading the chart, apply crds/ yourself:
+
+  kubectl apply --server-side -f <chart>/crds/

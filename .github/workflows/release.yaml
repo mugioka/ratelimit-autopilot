@@ -1,0 +1,53 @@
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  # Tests run here, not in build.yaml, so third-party test code never runs in
+  # the job that can mint the OIDC token used to sign attestations.
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Resolve version
+        id: version
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "tag $tag is not vMAJOR.MINOR.PATCH[-PRERELEASE]" >&2; exit 1
+          fi
+          # Only release commits that are already on main.
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - run: make test
+      - run: make verify-generated
+
+  build:
+    needs: verify
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    uses: ./.github/workflows/build.yaml
+    with:
+      version: ${{ needs.verify.outputs.version }}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ratelimit-autopilot
+description: Adjusts envoyproxy/ratelimit limits from schedules and metrics, delivered over xDS.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

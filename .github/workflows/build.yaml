@@ -1,0 +1,98 @@
+# Builds, attests and publishes a release. Kept as a reusable workflow so the
+# attestations are signed with this file's identity, which is what SLSA Build
+# L3 on GitHub relies on:
+# https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating
+name: build
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version without the leading v, already validated by the caller.
+        required: true
+        type: string
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write          # GitHub Release
+      packages: write          # ghcr.io image and chart
+      id-token: write          # Sigstore certificate for attestations
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILDKIT_IMAGE: moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Resolve names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "IMAGE=ghcr.io/$owner/ratelimit-autopilot"
+            echo "CHART_REPO=ghcr.io/$owner/charts"
+          } >> "$GITHUB_ENV"
+
+      # Also installs the pinned helm into bin/.
+      - run: make helm-lint
+
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | bin/helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push image
+        id: image
+        run: |
+          docker buildx create --use --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE"
+          docker buildx build . \
+            --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --tag "$IMAGE:$VERSION" \
+            --metadata-file /tmp/image.json \
+            --push
+          echo "digest=$(jq -r '."containerimage.digest"' /tmp/image.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+      - name: Package and push chart
+        id: chart
+        run: |
+          bin/helm package charts/ratelimit-autopilot --version "$VERSION" --app-version "$VERSION" --destination dist
+          bin/helm push "dist/ratelimit-autopilot-$VERSION.tgz" "oci://$CHART_REPO" 2>&1 | tee /tmp/push.log
+          echo "digest=$(sed -n 's/^Digest: //p' /tmp/push.log)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.CHART_REPO }}/ratelimit-autopilot
+          subject-digest: ${{ steps.chart.outputs.digest }}
+          push-to-registry: true
+      # The OCI digest above covers the manifest, not the .tgz attached to the
+      # GitHub Release, so the file needs its own attestation.
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/ratelimit-autopilot-${{ inputs.version }}.tgz
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          prerelease=()
+          [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "dist/ratelimit-autopilot-$VERSION.tgz" \
+            --verify-tag --generate-notes "${prerelease[@]}" \
+            --notes "Image: \`$IMAGE:$VERSION@$IMAGE_DIGEST\`
+          Chart: \`oci://$CHART_REPO/ratelimit-autopilot --version $VERSION\`"

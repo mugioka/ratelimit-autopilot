@@ -1,0 +1,23 @@
+version: 2
+updates:
+  # Also regenerates .github/workflows/actions.lock for onboarded workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /test/mockmetrics
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

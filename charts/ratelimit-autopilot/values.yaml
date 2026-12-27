@@ -1,0 +1,71 @@
+# Every replica serves xDS; only the elected leader evaluates signals and
+# writes .status. Run at least 2 so ratelimit keeps a config source during
+# rollouts.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/mugioka/ratelimit-autopilot
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+leaderElection:
+  enabled: true
+
+xds:
+  port: 18000
+  # Must match ratelimit's CONFIG_GRPC_XDS_NODE_ID.
+  nodeID: ratelimit
+  service:
+    type: ClusterIP
+
+datadog:
+  # Identical Datadog queries share one result for this long, to stay within
+  # the organization-wide Datadog API rate limit.
+  cacheTTL: 60s
+
+metrics:
+  port: 8080
+
+probes:
+  port: 8081
+
+# Appended to the manager's arguments, e.g. ["--zap-log-level=debug"].
+extraArgs: []
+
+serviceAccount:
+  create: true
+  # Defaults to the release fullname.
+  name: ""
+  annotations: {}
+
+rbac:
+  create: true
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

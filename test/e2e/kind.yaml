@@ -1,0 +1,15 @@
+# Host ports the e2e suite talks to:
+#   18080 -> ratelimit HTTP (/json)
+#   19090 -> mockmetrics (/value)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 18080
+        listenAddress: 127.0.0.1
+      - containerPort: 30090
+        hostPort: 19090
+        listenAddress: 127.0.0.1

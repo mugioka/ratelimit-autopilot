@@ -1,0 +1,28 @@
+apiVersion: ratelimit-autopilot.mugioka.github.io/v1alpha1
+kind: RateLimitConfig
+metadata:
+  name: ingress
+spec:
+  domain: ingress-gateway
+  descriptors:
+    - key: header_match
+      value: web-default
+      rate_limit:
+        unit: second
+        requests_per_unit: 1000
+      dynamic:
+        min: 300
+        max: 3000
+        schedules:
+          - name: year-end-event
+            timezone: Asia/Tokyo
+            start: "0 10 25 12 *"
+            end: "0 21 25 12 *"
+            requestsPerUnit: 2000
+        feedback:
+          - name: db-cpu
+            prometheus:
+              address: http://prometheus.monitoring:9090
+              query: max(db_cpu_utilization{cluster="main"})
+            target: 0.70
+            recoverBelow: 0.60

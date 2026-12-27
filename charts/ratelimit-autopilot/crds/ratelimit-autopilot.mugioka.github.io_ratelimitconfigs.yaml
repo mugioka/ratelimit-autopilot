@@ -1,0 +1,362 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: ratelimitconfigs.ratelimit-autopilot.mugioka.github.io
+spec:
+  group: ratelimit-autopilot.mugioka.github.io
+  names:
+    kind: RateLimitConfig
+    listKind: RateLimitConfigList
+    plural: ratelimitconfigs
+    shortNames:
+    - rlc
+    singular: ratelimitconfig
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.domain
+      name: Domain
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              descriptors:
+                items:
+                  description: Descriptor mirrors an envoyproxy/ratelimit descriptor,
+                    extended with `dynamic`.
+                  properties:
+                    descriptors:
+                      description: |-
+                        Structural CRD schemas cannot be recursive, so nested descriptors are
+                        schemaless and validated by the controller instead.
+                      x-kubernetes-preserve-unknown-fields: true
+                    detailed_metric:
+                      type: boolean
+                    dynamic:
+                      description: Dynamic makes `rate_limit.requests_per_unit` follow
+                        schedules and metrics.
+                      properties:
+                        behavior:
+                          properties:
+                            decreaseFactor:
+                              description: Multiplier applied per evaluation while
+                                braking. Defaults to "0.8".
+                              type: string
+                            dryRun:
+                              description: Compute and report brakes without applying
+                                them.
+                              type: boolean
+                            increaseStep:
+                              description: Added per evaluation while recovering.
+                                Defaults to "0.05".
+                              type: string
+                            interval:
+                              description: |-
+                                Defaults to 30s; values below 10s are raised to 10s because ratelimit
+                                reloads its whole configuration on every update.
+                              type: string
+                            onStale:
+                              description: Planned resets the brake to 1 (reviewed
+                                value); Hold keeps the last brake.
+                              enum:
+                              - Planned
+                              - Hold
+                              type: string
+                            staleAfter:
+                              description: Defaults to 3m.
+                              type: string
+                          type: object
+                        feedback:
+                          items:
+                            description: |-
+                              Feedback is a metric signal that can only lower the planned value.
+                              Exactly one of prometheus or datadog must be set.
+                            properties:
+                              datadog:
+                                properties:
+                                  credentialsSecretRef:
+                                    description: Secret in the CR's namespace with
+                                      keys `api-key` and `app-key`.
+                                    properties:
+                                      name:
+                                        type: string
+                                    required:
+                                    - name
+                                    type: object
+                                  endpoint:
+                                    description: Overrides the URL derived from site
+                                      (proxies, tests).
+                                    type: string
+                                  query:
+                                    description: Must return exactly one series.
+                                    type: string
+                                  site:
+                                    description: e.g. datadoghq.com, ap1.datadoghq.com.
+                                      Requests go to https://api.<site>.
+                                    type: string
+                                  window:
+                                    description: Time range queried, ending now. Defaults
+                                      to 5m.
+                                    type: string
+                                required:
+                                - credentialsSecretRef
+                                - query
+                                type: object
+                              name:
+                                minLength: 1
+                                type: string
+                              prometheus:
+                                properties:
+                                  address:
+                                    type: string
+                                  query:
+                                    description: Must evaluate to exactly one sample.
+                                    type: string
+                                required:
+                                - address
+                                - query
+                                type: object
+                              recoverBelow:
+                                description: Recover while the signal is below this
+                                  value. Must not exceed target.
+                                type: string
+                              target:
+                                description: Brake while the signal is above this
+                                  value. Decimal string, e.g. "0.70".
+                                type: string
+                            required:
+                            - name
+                            - recoverBelow
+                            - target
+                            type: object
+                          type: array
+                        max:
+                          format: int32
+                          minimum: 1
+                          type: integer
+                        min:
+                          format: int32
+                          minimum: 0
+                          type: integer
+                        schedules:
+                          items:
+                            description: Schedule is active from each `start` occurrence
+                              until the following `end` occurrence.
+                            properties:
+                              end:
+                                description: Standard 5-field cron expression.
+                                type: string
+                              name:
+                                minLength: 1
+                                type: string
+                              requestsPerUnit:
+                                format: int32
+                                type: integer
+                              start:
+                                description: Standard 5-field cron expression.
+                                type: string
+                              timezone:
+                                description: IANA time zone name. Defaults to UTC.
+                                type: string
+                            required:
+                            - end
+                            - name
+                            - requestsPerUnit
+                            - start
+                            type: object
+                          type: array
+                      required:
+                      - max
+                      - min
+                      type: object
+                    key:
+                      minLength: 1
+                      type: string
+                    rate_limit:
+                      description: RateLimitPolicy mirrors `rate_limit` of an envoyproxy/ratelimit
+                        descriptor.
+                      properties:
+                        name:
+                          type: string
+                        replaces:
+                          items:
+                            properties:
+                              name:
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          type: array
+                        requests_per_unit:
+                          format: int32
+                          minimum: 0
+                          type: integer
+                        unit:
+                          enum:
+                          - second
+                          - minute
+                          - hour
+                          - day
+                          type: string
+                        unlimited:
+                          type: boolean
+                      type: object
+                    shadow_mode:
+                      type: boolean
+                    value:
+                      type: string
+                  required:
+                  - key
+                  type: object
+                minItems: 1
+                type: array
+              domain:
+                minLength: 1
+                type: string
+            required:
+            - descriptors
+            - domain
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              effective:
+                items:
+                  properties:
+                    activeSchedule:
+                      type: string
+                    feedback:
+                      items:
+                        properties:
+                          brake:
+                            type: string
+                          lastSuccessTime:
+                            format: date-time
+                            type: string
+                          message:
+                            type: string
+                          name:
+                            type: string
+                          stale:
+                            type: boolean
+                          value:
+                            type: string
+                        required:
+                        - brake
+                        - name
+                        type: object
+                      type: array
+                    lastEvaluationTime:
+                      format: date-time
+                      type: string
+                    path:
+                      description: Slash-separated key=value path from the top-level
+                        descriptor.
+                      type: string
+                    planned:
+                      format: int32
+                      type: integer
+                    reason:
+                      type: string
+                    requestsPerUnit:
+                      format: int32
+                      type: integer
+                  required:
+                  - path
+                  - planned
+                  - requestsPerUnit
+                  type: object
+                type: array
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

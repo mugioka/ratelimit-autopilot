@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ratelimit-autopilot.fullname" . }}-xds
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ratelimit-autopilot.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.xds.service.type }}
+  selector:
+    {{- include "ratelimit-autopilot.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: grpc-xds
+      port: {{ .Values.xds.port }}
+      targetPort: xds
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ratelimit-autopilot.fullname" . }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ratelimit-autopilot.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "ratelimit-autopilot.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: metrics
+      port: {{ .Values.metrics.port }}
+      targetPort: metrics
