@@ -13,6 +13,13 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # controller-runtime pins a k8s.io minor; bumping those modules one at a
+    # time breaks the build, so they move together.
+    groups:
+      kubernetes:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
   - package-ecosystem: docker
     directories:
       - /

@@ -81,14 +81,17 @@ CONFIG_GRPC_XDS_NODE_ID=ratelimit
 
 ## Development
 
+Tool versions (Go, kind, helm, kubectl, controller-gen and others) are set in `mise.toml` and pinned with checksums in `mise.lock`. Install them with [mise](https://mise.jdx.dev/), then run the targets with the tools on `PATH` (`mise activate`, or prefix with `mise exec --`):
+
 ```sh
+mise install --locked
 make test        # unit tests
 make helm-lint   # lint and render the chart
 make e2e         # kind + real envoyproxy/ratelimit (needs Docker)
 make e2e-down    # delete the kind cluster
 ```
 
-Tools (kind, helm, kubectl, controller-gen) are installed into `./bin` at pinned versions. `make e2e` uses its own kubeconfig in `.e2e/` and never touches your current context.
+`make e2e` uses its own kubeconfig in `.e2e/` and never touches your current context. After changing a version in `mise.toml`, run `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64`.
 
 Pushing a `vX.Y.Z` tag on a commit in `main` publishes the multi-arch image, the chart and a GitHub Release (`.github/workflows/release.yaml`, which runs the tests and then calls `build.yaml`).
 

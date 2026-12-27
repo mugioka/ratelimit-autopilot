@@ -1,0 +1,19 @@
+# Queues Dependabot PRs for merge; the ruleset's required checks decide
+# whether they actually merge. The job never checks out or runs PR code.
+name: dependabot-auto-merge
+on:
+  pull_request:
+permissions: {}
+jobs:
+  enable:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

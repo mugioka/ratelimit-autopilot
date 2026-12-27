@@ -22,16 +22,24 @@ jobs:
       attestations: write
       artifact-metadata: write
     env:
+      MISE_LOCKED: "1"
+      MISE_PARANOID: "1"
       VERSION: ${{ inputs.version }}
       BUILDKIT_IMAGE: moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7.1.0
+      - uses: jdx/mise-action@v5.6.2
         with:
-          go-version-file: go.mod
+          version: 2026.12.14
+          sha256: 84f22ab67d913ff12e98d6275c0a5aa4d11bcfa6cd2e55deda364982575c336a
+          # A shared cache can be poisoned by another workflow run.
           cache: false
+          # This job can sign attestations; install only what it runs and keep
+          # the job token away from the action.
+          install_args: helm
+          github_token: ""
 
       - name: Resolve names
         run: |
@@ -41,7 +49,6 @@ jobs:
             echo "CHART_REPO=ghcr.io/$owner/charts"
           } >> "$GITHUB_ENV"
 
-      # Also installs the pinned helm into bin/.
       - run: make helm-lint
 
       - name: Log in to ghcr.io
@@ -49,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          echo "$GH_TOKEN" | bin/helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Build and push image
         id: image
@@ -71,8 +78,8 @@ jobs:
       - name: Package and push chart
         id: chart
         run: |
-          bin/helm package charts/ratelimit-autopilot --version "$VERSION" --app-version "$VERSION" --destination dist
-          bin/helm push "dist/ratelimit-autopilot-$VERSION.tgz" "oci://$CHART_REPO" 2>&1 | tee /tmp/push.log
+          helm package charts/ratelimit-autopilot --version "$VERSION" --app-version "$VERSION" --destination dist
+          helm push "dist/ratelimit-autopilot-$VERSION.tgz" "oci://$CHART_REPO" 2>&1 | tee /tmp/push.log
           echo "digest=$(sed -n 's/^Digest: //p' /tmp/push.log)" >> "$GITHUB_OUTPUT"
       - uses: actions/attest@v4.2.2
         with:

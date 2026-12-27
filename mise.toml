@@ -1,0 +1,20 @@
+# Tool versions for local development and CI. mise.lock pins a checksum per
+# platform (and provenance where upstream publishes attestations); refresh it
+# after changing a version with:
+#   mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64
+[tools]
+# Keep in step with the go directive in go.mod and the Dockerfiles.
+go = "1.27.5"
+kind = "0.33.0"
+helm = "4.3.3"
+# Matches the kindest/node image in test/e2e/kind.yaml.
+kubectl = "1.37.4"
+actionlint = "1.7.12"
+"github:kubernetes-sigs/controller-tools" = { version = "0.23.0", bin = "controller-gen" }
+"github:github/gh-actions-lock" = { version = "0.5.1", bin = "gh-actions-lock" }
+
+# CI sets MISE_LOCKED=1 so any version or download that mise.lock does not pin
+# with a checksum is refused. It is not set here because locked mode would also
+# apply to tools from a developer's global config.
+[settings]
+lockfile = true
